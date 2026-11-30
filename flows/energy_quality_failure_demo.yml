@@ -9,10 +9,10 @@ tasks:
     commands:
       - python /app/demo_quality_failure.py
     env:
-      DATABASE_URL: postgresql://postgres:5432/{{ envs.POSTGRES_DB }}
-      PGUSER: "{{ envs.POSTGRES_USER }}"
-      PGPASSWORD: "{{ envs.POSTGRES_PASSWORD }}"
-      PGDATABASE: "{{ envs.POSTGRES_DB }}"
+      DATABASE_URL: postgresql://postgres:5432/{{ envs.postgres_db }}
+      PGUSER: "{{ envs.postgres_user }}"
+      PGPASSWORD: "{{ envs.postgres_password }}"
+      PGDATABASE: "{{ envs.postgres_db }}"
       SQL_DIR: /app/sql
     taskRunner:
       type: io.kestra.plugin.scripts.runner.docker.Docker
