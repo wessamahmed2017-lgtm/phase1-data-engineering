@@ -1,0 +1,61 @@
+id: energy_data_pipeline
+namespace: phase1.energy
+description: Ingest OWID energy data, clean and load analytics tables, then fail the execution if any SQL quality check fails.
+
+tasks:
+  - id: ingestion
+    type: io.kestra.plugin.scripts.shell.Commands
+    containerImage: phase1-energy-pipeline:local
+    commands:
+      - python /app/ingest.py
+    env:
+      DATABASE_URL: postgresql://postgres:5432/{{ envs.POSTGRES_DB }}
+      PGUSER: "{{ envs.POSTGRES_USER }}"
+      PGPASSWORD: "{{ envs.POSTGRES_PASSWORD }}"
+      PGDATABASE: "{{ envs.POSTGRES_DB }}"
+      RAW_DATA_DIR: /data/raw
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      networkMode: phase1_energy_net
+      volumes:
+        - phase1_energy_raw_data:/data
+
+  - id: clean_transform_load
+    type: io.kestra.plugin.scripts.shell.Commands
+    containerImage: phase1-energy-pipeline:local
+    commands:
+      - python /app/clean_transform.py
+    env:
+      DATABASE_URL: postgresql://postgres:5432/{{ envs.POSTGRES_DB }}
+      PGUSER: "{{ envs.POSTGRES_USER }}"
+      PGPASSWORD: "{{ envs.POSTGRES_PASSWORD }}"
+      PGDATABASE: "{{ envs.POSTGRES_DB }}"
+      RAW_DATA_DIR: /data/raw
+      SQL_DIR: /app/sql
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      networkMode: phase1_energy_net
+      volumes:
+        - phase1_energy_raw_data:/data
+
+  - id: sql_quality_checks
+    type: io.kestra.plugin.scripts.shell.Commands
+    containerImage: phase1-energy-pipeline:local
+    commands:
+      - python /app/validate_quality.py
+    env:
+      DATABASE_URL: postgresql://postgres:5432/{{ envs.POSTGRES_DB }}
+      PGUSER: "{{ envs.POSTGRES_USER }}"
+      PGPASSWORD: "{{ envs.POSTGRES_PASSWORD }}"
+      PGDATABASE: "{{ envs.POSTGRES_DB }}"
+      SQL_DIR: /app/sql
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      networkMode: phase1_energy_net
+      volumes:
+        - phase1_energy_raw_data:/data
+
+triggers:
+  - id: daily_0200_utc
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "0 2 * * *"

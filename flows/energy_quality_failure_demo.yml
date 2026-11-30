@@ -1,0 +1,25 @@
+id: energy_quality_failure_demo
+namespace: phase1.energy.demo
+description: Demonstrates a failed Kestra task when SQL catches an invalid metric. The invalid write is rolled back.
+
+tasks:
+  - id: demonstrate_quality_failure
+    type: io.kestra.plugin.scripts.shell.Commands
+    containerImage: phase1-energy-pipeline:local
+    commands:
+      - python /app/demo_quality_failure.py
+    env:
+      DATABASE_URL: postgresql://postgres:5432/{{ envs.POSTGRES_DB }}
+      PGUSER: "{{ envs.POSTGRES_USER }}"
+      PGPASSWORD: "{{ envs.POSTGRES_PASSWORD }}"
+      PGDATABASE: "{{ envs.POSTGRES_DB }}"
+      SQL_DIR: /app/sql
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      networkMode: phase1_energy_net
+      volumes:
+        - phase1_energy_raw_data:/data
+
+  - id: this_task_must_not_run
+    type: io.kestra.plugin.core.log.Log
+    message: "ERROR: Kestra continued after an expected failure."

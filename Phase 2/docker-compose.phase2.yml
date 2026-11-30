@@ -12,7 +12,18 @@ services:
       INSERT_BATCH_SIZE: ${INSERT_BATCH_SIZE:-500}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes:
-      - "./Phase 2/data:/data"
+      - energy_raw_data:/data
     depends_on:
       postgres:
         condition: service_healthy
+    networks:
+      - energy_pipeline
+
+volumes:
+  energy_raw_data:
+    name: phase1_energy_raw_data
+
+networks:
+  energy_pipeline:
+    name: phase1_energy_net
+    external: true

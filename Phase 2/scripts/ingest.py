@@ -137,20 +137,40 @@ def main() -> int:
     logger.info("ingestion_started run_id=%s source_url=%s", run_id, SOURCE_URL)
     http_status = 0
     sha256 = ""
+    run_recorded = False
     try:
-        # Initialize the log tables and persist the run before contacting the source.
+        # Download first so an unchanged snapshot can reuse its existing raw run.
         with psycopg.connect(DATABASE_URL) as conn:
             create_tables(conn)
+        http_status, sha256 = download_csv()
+        with psycopg.connect(DATABASE_URL) as conn:
+            previous = conn.execute(
+                """SELECT run_id, rows_fetched FROM raw.ingestion_runs
+                   WHERE source_sha256=%s AND status='succeeded'
+                   ORDER BY finished_at DESC NULLS LAST, started_at DESC LIMIT 1""",
+                (sha256,),
+            ).fetchone()
+            if previous is not None:
+                previous_count = conn.execute(
+                    "SELECT COUNT(*) FROM raw.energy_observations WHERE run_id=%s",
+                    (previous[0],),
+                ).fetchone()[0]
+                if previous_count == previous[1]:
+                    logger.info(
+                        "ingestion_status=skipped_unchanged reused_run_id=%s rows_fetched=%s sha256=%s",
+                        previous[0], previous_count, sha256,
+                    )
+                    return 0
             with conn.cursor() as cur:
                 cur.execute(
                     """INSERT INTO raw.ingestion_runs
                        (run_id,source_url,source_http_status,source_sha256,started_at,status)
-                       VALUES (%s,%s,0,'',%s,'running')""",
-                    (run_id, SOURCE_URL, started_at),
+                       VALUES (%s,%s,%s,%s,%s,'running')""",
+                    (run_id, SOURCE_URL, http_status, sha256, started_at),
                 )
             conn.commit()
+            run_recorded = True
 
-        http_status, sha256 = download_csv()
         with psycopg.connect(DATABASE_URL) as conn:
             rows = ingest_csv(conn, run_id)
             finished_at = datetime.now(timezone.utc)
@@ -176,14 +196,21 @@ def main() -> int:
         logger.exception("ingestion_status=failed run_id=%s", run_id)
         try:
             with psycopg.connect(DATABASE_URL) as conn, conn.cursor() as cur:
-                cur.execute(
-                    """INSERT INTO raw.ingestion_runs
-                       (run_id,source_url,source_http_status,source_sha256,started_at,finished_at,status,error)
-                       VALUES (%s,%s,%s,%s,%s,%s,'failed',%s)
-                       ON CONFLICT (run_id) DO UPDATE SET finished_at=EXCLUDED.finished_at,
-                       status='failed', error=EXCLUDED.error""",
-                    (run_id, SOURCE_URL, http_status, sha256, started_at, datetime.now(timezone.utc), str(exc)[:2000]),
-                )
+                values = (datetime.now(timezone.utc), str(exc)[:2000], run_id)
+                if run_recorded:
+                    cur.execute(
+                        """UPDATE raw.ingestion_runs SET finished_at=%s,status='failed',error=%s
+                           WHERE run_id=%s""",
+                        values,
+                    )
+                else:
+                    cur.execute(
+                        """INSERT INTO raw.ingestion_runs
+                           (run_id,source_url,source_http_status,source_sha256,started_at,finished_at,status,error)
+                           VALUES (%s,%s,%s,%s,%s,%s,'failed',%s)""",
+                        (run_id, SOURCE_URL, http_status, sha256, started_at,
+                         datetime.now(timezone.utc), str(exc)[:2000]),
+                    )
                 conn.commit()
         except Exception:
             logger.exception("could_not_record_failed_run run_id=%s", run_id)
