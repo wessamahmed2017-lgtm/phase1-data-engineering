@@ -26,7 +26,7 @@ docker compose up -d postgres pgadmin kestra
 docker compose build pipeline
 ```
 
-Open Kestra at `http://localhost:8085` and create a local admin account on its first-run setup page. Then import `flows/energy_pipeline.yml` from **Flows → Create → Import**, and click **Execute**. The schedule is `0 2 * * *` (02:00 UTC daily). The exact expected local time depends on the machine/Kestra timezone setting; show the cron expression in the flow for the defense.
+Open Kestra at `http://localhost:8085` and create a local admin account on its first-run setup page. The root Compose service mounts `flows/` and starts Kestra with `--flow-path /app/flows`, so both versioned YAML files load at startup. For an immediate edit/import, use **Flows → Create → Import**. Execute the main flow from its page. The schedule is `0 2 * * *` (02:00 UTC daily). The exact expected local time depends on the machine/Kestra timezone setting; show the cron expression in the flow for the defense.
 
 To inspect startup and execution logs:
 

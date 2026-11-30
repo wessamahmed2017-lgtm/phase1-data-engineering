@@ -52,13 +52,14 @@ services:
     container_name: phase1-kestra
     restart: unless-stopped
     user: "root"
-    command: ["server", "local"]
+    command: ["server", "local", "--flow-path", "/app/flows"]
     ports:
       - "${KESTRA_PORT:-8085}:8080"
     volumes:
       - kestra_data:/app/storage
       - /var/run/docker.sock:/var/run/docker.sock
       - /tmp/kestra-wd:/tmp/kestra-wd
+      - ./flows:/app/flows:ro
     environment:
       KESTRA_CONFIGURATION: |
         kestra:
