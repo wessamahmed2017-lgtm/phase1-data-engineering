@@ -52,7 +52,7 @@ services:
     container_name: phase1-kestra
     restart: unless-stopped
     user: "root"
-    command: ["server", "local", "--flow-path", "/app/flows"]
+    command: ["server", "local", "--flow-path", "/app/flows", "--tenant", "main"]
     ports:
       - "${KESTRA_PORT:-8085}:8080"
     volumes:
