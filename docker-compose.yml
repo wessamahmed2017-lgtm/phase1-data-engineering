@@ -57,6 +57,7 @@ services:
       - "${KESTRA_PORT:-8085}:8080"
     volumes:
       - kestra_data:/app/storage
+      - kestra_db:/app/data
       - /var/run/docker.sock:/var/run/docker.sock
       - /tmp/kestra-wd:/tmp/kestra-wd
       - ./flows:/app/flows:ro
@@ -84,6 +85,7 @@ volumes:
   postgres_data:
   pgadmin_data:
   kestra_data:
+  kestra_db:
 
 networks:
   energy_pipeline:

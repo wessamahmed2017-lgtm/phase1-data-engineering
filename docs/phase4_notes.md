@@ -13,7 +13,7 @@ flowchart LR
     Q -. shared network .- P
 ```
 
-`flows/energy_pipeline.yml` runs the required sequence. Every task is a separate Docker task-runner container built from `Phase 2/Dockerfile`. Containers join `phase1_energy_net`, resolve PostgreSQL as `postgres:5432`, and share the named `phase1_energy_raw_data` volume. Kestra UI is published at `http://localhost:8085`; pgAdmin remains at `http://localhost:5050`.
+`flows/energy_pipeline.yml` runs the required sequence. Every task is a separate Docker task-runner container built from `Phase 2/Dockerfile`. Containers join `phase1_energy_net`, resolve PostgreSQL as `postgres:5432`, and share the named `phase1_energy_raw_data` volume. Kestra's H2 metadata is persisted in the `kestra_db` volume and its internal files in `kestra_data`. Kestra UI is published at `http://localhost:8085`; pgAdmin remains at `http://localhost:5050`.
 
 ## Setup and run
 
